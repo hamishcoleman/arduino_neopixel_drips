@@ -130,6 +130,8 @@ void setup() {
 
   randomSeed(analogRead(A0) + analogRead(A1));
 
+  pinMode(LED_BUILTIN, OUTPUT);
+
 #ifdef CARRIE_PIN
   pinMode(CARRIE_PIN, INPUT_PULLUP);
 #endif
@@ -158,6 +160,9 @@ void setup() {
 }
 
 void loop() {
+  // Show we are in the loop
+  digitalWrite(LED_BUILTIN, !digitalRead(LED_BUILTIN));
+
   uint32_t t = micros(); // Current time, in microseconds
 
   float x = 0.0; // multipurpose interim result

@@ -11,7 +11,7 @@
 // See here: https://learn.adafruit.com/adafruit-neopxl8-featherwing-and-library
 // Requires Adafruit_NeoPixel, Adafruit_NeoPXL8 and Adafruit_ZeroDMA libraries.
 
-#include <Adafruit_NeoPXL8.h>
+#include <Adafruit_NeoPixel.h>
 
 #define PIXEL_PITCH (1.0 / 150.0) // 150 pixels/m
 #define ICE_BRIGHTNESS 0          // Icycle effect Brightness (0 to <100%)
@@ -23,16 +23,8 @@
 // back for a more theatric effect / to slow the drips like they've still got
 // a syrupy "drool string" attached (try much lower values like 2.0 to 3.0).
 
-// NeoPXL8 pin numbers
-#if defined(ARDUINO_ADAFRUIT_FEATHER_RP2040_SCORPIO)
-#define USE_HDR // RP2040 has enough "oomph" for HDR color!
-int8_t pins[8] = { 16, 17, 18, 19, 20, 21, 22, 23 };
-#else
-// These are default connections on NeoPXL8 M0 FeatherWing:
-int8_t pins[8] = { PIN_SERIAL1_RX, PIN_SERIAL1_TX, MISO, 13, 5, SDA, A4, A3 };
-// If using an M4 Feather & NeoPXL8 FeatherWing, use these values instead:
-//int8_t pins[8] = { 13, 12, 11, 10, SCK, 5, 9, 6 };
-#endif
+#define LED_PIN 6
+#define LED_COUNT 144
 
 typedef enum {
   MODE_IDLE,
@@ -113,11 +105,8 @@ struct {
 // order of splat indices, etc.
 uint8_t splatmap[] = { 0, 1, 2, 3, 4, 5, 6 };
 
-#ifdef USE_HDR
-Adafruit_NeoPXL8HDR *pixels = NULL;
-#else
-Adafruit_NeoPXL8    *pixels = NULL;
-#endif
+Adafruit_NeoPixel *pixels = NULL;
+
 #define N_DRIPS      (sizeof drip / sizeof drip[0])
 int                  longestStrand = (N_DRIPS < 8) ? N_DRIPS : 0;
 
@@ -153,18 +142,8 @@ void setup() {
 #endif
   }
 
-#ifdef USE_HDR
-  pixels = new Adafruit_NeoPXL8HDR(longestStrand, pins, COLOR_ORDER);
-  if (!pixels->begin(true, 4, true)) {
-    // HDR requires inordinate RAM! Blink onboard LED if there's trouble:
-    pinMode(LED_BUILTIN, OUTPUT);
-    for (;;) digitalWrite(LED_BUILTIN, (millis() / 500) & 1);
-  }
-  pixels->setBrightness(65535, GAMMA); // NeoPXL8HDR handles gamma correction
-#else
-  pixels = new Adafruit_NeoPXL8(longestStrand, pins, COLOR_ORDER);
+  pixels = new Adafruit_NeoPixel(LED_COUNT, LED_PIN, NEO_GRB + NEO_KHZ800);
   pixels->begin();
-#endif
 }
 
 void loop() {

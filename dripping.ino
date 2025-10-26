@@ -101,7 +101,8 @@ Adafruit_NeoPixel *pixels = NULL;
 int                  longestStrand = (N_DRIPS < 8) ? N_DRIPS : 0;
 
 void setup() {
-  Serial.begin(9600);
+  Serial.begin(115200);
+  Serial.println("[dripping]");
   randomSeed(analogRead(A0) + analogRead(A1));
 
 #ifdef CARRIE_PIN

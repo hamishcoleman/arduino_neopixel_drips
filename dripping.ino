@@ -128,6 +128,14 @@ void config_default() {
   config.magic2 = MAGIC2;
 }
 
+void config_drips_init() {
+  for(int i=0; i<config.n_drips; i++) {
+    config.drip[i].mode              = MODE_IDLE; // Start all drips in idle mode
+    config.drip[i].eventStartUsec    = 0;
+    config.drip[i].eventDurationUsec = random(500000, 2500000); // Initial idle 0.5-2.5 sec
+  }
+}
+
 void config_load() {
   Serial.println("Load config");
   EEPROM.get(0, config);
@@ -136,6 +144,8 @@ void config_load() {
     Serial.println("Bad Magic");
     config_default();
   }
+
+  config_drips_init();
 }
 
 void config_save() {
@@ -187,12 +197,6 @@ void setup() {
   digitalWrite(CARRIE_GROUND, LOW);
 #endif
 
-  for(int i=0; i<config.n_drips; i++) {
-    config.drip[i].mode              = MODE_IDLE; // Start all drips in idle mode
-    config.drip[i].eventStartUsec    = 0;
-    config.drip[i].eventDurationUsec = random(500000, 2500000); // Initial idle 0.5-2.5 sec
-  }
-
   pixels = new Adafruit_NeoPixel(LED_COUNT, LED_PIN, NEO_GRB + NEO_KHZ800);
   pixels->begin();
 }
@@ -221,6 +225,7 @@ void handle_input() {
       return;
     case 'N':
       config.n_drips = Serial.parseInt();
+      config_drips_init();
       return;
     case '1':
     case '2':

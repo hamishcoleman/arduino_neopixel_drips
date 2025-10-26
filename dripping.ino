@@ -96,6 +96,8 @@ struct {
 uint8_t n_drips = 2;
 uint8_t ice_brightness = 0;    // Icycle effect Brightness (0 to <100%)
 
+uint8_t n_drip_edit = 0;       // Which drip to edit with serial commands
+
 Adafruit_NeoPixel *pixels = NULL;
 
 // Show what config has been found
@@ -103,7 +105,7 @@ void serial_dump_config() {
   Serial.println("hw: pin " STRINGIFY(LED_PIN) " leds " STRINGIFY(LED_COUNT));
   Serial.print("ice_brightness ");
   Serial.println(ice_brightness);
-  Serial.println("drip: offset_px,len_px,dribble_px,height_m,palette,palette");
+  Serial.println("n: offset_px,len_px,dribble_px,height_m,palette,palette");
   for(int i=0; i<n_drips; i++) {
     Serial.print(i);
     Serial.print(": ");
@@ -125,6 +127,7 @@ void serial_dump_config() {
 void setup() {
   Serial.begin(115200);
   Serial.println("[dripping]");
+  Serial.setTimeout(10000);
 
   serial_dump_config();
 
@@ -150,9 +153,74 @@ void setup() {
   pixels->begin();
 }
 
+// Allow some manual runtime config and debug
+void handle_input() {
+  char ch = Serial.read();
+  switch(ch) {
+    case '?':
+      Serial.println(".=dump, r=readnv, w=writenv");
+      Serial.println("I=ice_brightness, N=n_drip");
+      Serial.println("[1-7] set drip to edit");
+      Serial.println("[a-f] set drip param");
+      return;
+    default:
+      Serial.println("?=help");
+      return;
+    case 'r':
+      Serial.println("TODO");
+      return;
+    case 'w':
+      Serial.println("TODO");
+      return;
+    case 'I':
+      ice_brightness = Serial.parseInt();
+      return;
+    case 'N':
+      n_drips = Serial.parseInt();
+      return;
+    case '1':
+    case '2':
+    case '3':
+    case '4':
+    case '5':
+    case '6':
+    case '7':
+      n_drip_edit = ch = '1';
+      return;
+
+    case '.':
+      break;
+    case 'a':
+      drip[n_drip_edit].offset = Serial.parseInt();
+      break;
+    case 'b':
+      drip[n_drip_edit].length = Serial.parseInt();
+      break;
+    case 'c':
+      drip[n_drip_edit].dribblePixel = Serial.parseInt();
+      break;
+    case 'd':
+      drip[n_drip_edit].height = Serial.parseFloat();
+      break;
+    case 'e':
+      drip[n_drip_edit].palette_min = Serial.parseInt();
+      break;
+    case 'f':
+      drip[n_drip_edit].palette_max = Serial.parseInt();
+      break;
+  }
+
+  serial_dump_config();
+}
+
+
 void loop() {
   // Show we are in the loop
   digitalWrite(LED_BUILTIN, !digitalRead(LED_BUILTIN));
+
+  if(Serial.available()) {
+    handle_input();
+  }
 
   uint32_t t = micros(); // Current time, in microseconds
 

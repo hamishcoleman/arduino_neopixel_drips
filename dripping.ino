@@ -17,7 +17,6 @@
 #include <Adafruit_NeoPixel.h>
 
 #define PIXEL_PITCH (1.0 / 150.0) // 150 pixels/m
-#define ICE_BRIGHTNESS 0          // Icycle effect Brightness (0 to <100%)
 #define COLOR_ORDER NEO_GRB       // NeoPixel color format (see Adafruit_NeoPixel)
 
 #define GAMMA   2.6   // For linear brightness correction
@@ -57,7 +56,7 @@ uint8_t palette[][3] = {
   { 255, 0, 0 }, // Red
 };
 #define NUM_COLORS (sizeof palette / sizeof palette[0])
-// Note that color randomization does not pair well with the ICE_BRIGHTNESS
+// Note that color randomization does not pair well with the ice_brightness
 // effect; you'll probably want to pick one or the other: random colors
 // (from palette) and no icicles, or fixed color (per strand or overall)
 // with ice. Otherwise the color jump of the icicle looks bad and wrong.
@@ -94,13 +93,16 @@ struct {
 
 // Manually set this to the number of configured drips in the above array
 // (Might be overridden at runtime by external config)
-int n_drips = 2;
+uint8_t n_drips = 2;
+uint8_t ice_brightness = 0;    // Icycle effect Brightness (0 to <100%)
 
 Adafruit_NeoPixel *pixels = NULL;
 
 // Show what config has been found
 void serial_dump_config() {
   Serial.println("hw: pin " STRINGIFY(LED_PIN) " leds " STRINGIFY(LED_COUNT));
+  Serial.print("ice_brightness ");
+  Serial.println(ice_brightness);
   Serial.println("drip: offset_px,len_px,dribble_px,height_m,palette,palette");
   for(int i=0; i<n_drips; i++) {
     Serial.print(i);
@@ -217,13 +219,13 @@ void loop() {
     }
 
     // Render drip state to NeoPixels...
-#if ICE_BRIGHTNESS > 0
-      // Draw icycles if ICE_BRIGHTNESS is set
-      x = (float)ICE_BRIGHTNESS * 0.01;
+    if(ice_brightness > 0) {
+      // Draw icycles if ice_brightness is set
+      x = ice_brightness * 0.01;
       for(int d=0; d<=drip[i].dribblePixel; d++) {
         set(i, i, d, x);
       }
-#endif
+    }
     switch(drip[i].mode) {
       case MODE_IDLE:
         // Do nothing
@@ -231,10 +233,10 @@ void loop() {
       case MODE_OOZING:
         x = dtReal / drip[i].eventDurationReal; // 0.0 to 1.0 over ooze interval
         x = sqrt(x); // Perceived area increases linearly
-#if ICE_BRIGHTNESS > 0
-        x = ((float)ICE_BRIGHTNESS * 0.01) +
-            x * (float)(100 - ICE_BRIGHTNESS) * 0.01;
-#endif
+        if(ice_brightness > 0) {
+          x = ((float)ice_brightness * 0.01) +
+              x * (float)(100 - ice_brightness) * 0.01;
+        }
         set(i, i, 0, x);
         break;
       case MODE_DRIBBLING_1:
@@ -294,15 +296,15 @@ void dripDraw(uint8_t dNum, float a, float b, bool fade) {
     } else {
       x = 0.0;
     }
-#if ICE_BRIGHTNESS > 0
-    // Upper pixels may be partially lit for an icycle effect
-    if(i <= drip[dNum].dribblePixel) {
-      // Math because preprocessor doesn't allow float constant in #if.
-      // Optimizer will reduce the math to float constants, it's fine.
-      x = ((float)ICE_BRIGHTNESS * 0.01) +
-          x * (float)(100 - ICE_BRIGHTNESS) * 0.01;
+    if(ice_brightness > 0) {
+      // Upper pixels may be partially lit for an icycle effect
+      if(i <= drip[dNum].dribblePixel) {
+        // Math because preprocessor doesn't allow float constant in #if.
+        // Optimizer will reduce the math to float constants, it's fine.
+        x = ((float)ice_brightness * 0.01) +
+            x * (float)(100 - ice_brightness) * 0.01;
+      }
     }
-#endif
     set(dNum, dNum, i, x);
   }
 }

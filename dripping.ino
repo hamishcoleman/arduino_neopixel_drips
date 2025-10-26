@@ -51,11 +51,7 @@ typedef enum {
 // Lisa Frank stage of all-rainbows-all-the-time and consider matters of
 // taste and restraint. If you WANT all rainbows, that's still entirely
 // possile just by setting up a palette of bright colors!
-uint8_t palette[][3] = {
-  { 0, 255, 0 }, // Bright green ectoplasm
-  { 255, 0, 0 }, // Red
-};
-#define NUM_COLORS (sizeof palette / sizeof palette[0])
+#define NUM_COLORS 3
 // Note that color randomization does not pair well with the ice_brightness
 // effect; you'll probably want to pick one or the other: random colors
 // (from palette) and no icicles, or fixed color (per strand or overall)
@@ -72,7 +68,7 @@ uint8_t palette[][3] = {
 // is a signal ground only, for the switch, NOT for powering anything.
 //#define CARRIE_GROUND A3
 
-struct {
+struct drip_t {
   uint16_t  offset;            // First pixel for this strand
   uint16_t  length;            // Length of NeoPixel strip IN PIXELS
   uint16_t  dribblePixel;      // Index of pixel where dribble pauses before drop (0 to length-1)
@@ -85,40 +81,67 @@ struct {
   float     eventDurationReal; // Duration of current event, in seconds (float)
   float     pos;               // Position of drip on prior frame
   uint8_t   color[3];          // RGB color (randomly picked from from palette[])
-} drip[8] = {
-  // THIS TABLE CONTAINS DEFAULTS FOR UP TO 8 NEOPIXEL DRIPS
-  { 0, 70,  40, 0.157, 0, 0 },
 };
 
-// Manually set this to the number of configured drips in the above array
-// (Might be overridden at runtime by external config)
-uint8_t n_drips = 1;
-uint8_t ice_brightness = 0;    // Icycle effect Brightness (0 to <100%)
+struct {
+  uint16_t magic1;
+  uint8_t ice_brightness;
+  uint8_t palette[3][3];
+  uint8_t n_drips;
+  struct drip_t drip[8];
+} config;
 
 uint8_t n_drip_edit = 0;       // Which drip to edit with serial commands
 
 Adafruit_NeoPixel *pixels = NULL;
 
+void config_default() {
+  config.ice_brightness = 0;   // Icycle effect Brightness (0 to <100%)
+  // Bright green ectoplasm
+  config.palette[0][0] = 0;
+  config.palette[0][1] = 255;
+  config.palette[0][2] = 0;
+  // Blue
+  config.palette[1][0] = 0;
+  config.palette[1][1] = 0;
+  config.palette[1][2] = 255;
+  // Red
+  config.palette[2][0] = 255;
+  config.palette[2][1] = 0;
+  config.palette[2][2] = 0;
+
+  config.n_drips = 1;
+
+  config.drip[0].offset = 0;
+  config.drip[0].length = 70;
+  config.drip[0].dribblePixel = 40;
+  config.drip[0].height = 0.157;
+  config.drip[0].palette_min = 0;
+  config.drip[0].palette_max = 0;
+
+  config.magic1 = 0x55aa;
+}
+
 // Show what config has been found
 void serial_dump_config() {
   Serial.println("hw: pin " STRINGIFY(LED_PIN) " leds " STRINGIFY(LED_COUNT));
   Serial.print("ice_brightness ");
-  Serial.println(ice_brightness);
+  Serial.println(config.ice_brightness);
   Serial.println("n: offset_px,len_px,dribble_px,height_m,palette,palette");
-  for(int i=0; i<n_drips; i++) {
-    Serial.print(i);
+  for(int i=0; i<config.n_drips; i++) {
+    Serial.print(i+1);
     Serial.print(": ");
-    Serial.print(drip[i].offset);
+    Serial.print(config.drip[i].offset);
     Serial.print(",");
-    Serial.print(drip[i].length);
+    Serial.print(config.drip[i].length);
     Serial.print(",");
-    Serial.print(drip[i].dribblePixel);
+    Serial.print(config.drip[i].dribblePixel);
     Serial.print(",");
-    Serial.print(drip[i].height);
+    Serial.print(config.drip[i].height);
     Serial.print(",");
-    Serial.print(drip[i].palette_min);
+    Serial.print(config.drip[i].palette_min);
     Serial.print(",");
-    Serial.print(drip[i].palette_max);
+    Serial.print(config.drip[i].palette_max);
     Serial.println();
   }
 }
@@ -128,6 +151,7 @@ void setup() {
   Serial.println("[dripping]");
   Serial.setTimeout(10000);
 
+  config_default();
   serial_dump_config();
 
   randomSeed(analogRead(A0) + analogRead(A1));
@@ -142,10 +166,10 @@ void setup() {
   digitalWrite(CARRIE_GROUND, LOW);
 #endif
 
-  for(int i=0; i<n_drips; i++) {
-    drip[i].mode              = MODE_IDLE; // Start all drips in idle mode
-    drip[i].eventStartUsec    = 0;
-    drip[i].eventDurationUsec = random(500000, 2500000); // Initial idle 0.5-2.5 sec
+  for(int i=0; i<config.n_drips; i++) {
+    config.drip[i].mode              = MODE_IDLE; // Start all drips in idle mode
+    config.drip[i].eventStartUsec    = 0;
+    config.drip[i].eventDurationUsec = random(500000, 2500000); // Initial idle 0.5-2.5 sec
   }
 
   pixels = new Adafruit_NeoPixel(LED_COUNT, LED_PIN, NEO_GRB + NEO_KHZ800);
@@ -172,10 +196,10 @@ void handle_input() {
       Serial.println("TODO");
       return;
     case 'I':
-      ice_brightness = Serial.parseInt();
+      config.ice_brightness = Serial.parseInt();
       return;
     case 'N':
-      n_drips = Serial.parseInt();
+      config.n_drips = Serial.parseInt();
       return;
     case '1':
     case '2':
@@ -190,22 +214,22 @@ void handle_input() {
     case '.':
       break;
     case 'a':
-      drip[n_drip_edit].offset = Serial.parseInt();
+      config.drip[n_drip_edit].offset = Serial.parseInt();
       break;
     case 'b':
-      drip[n_drip_edit].length = Serial.parseInt();
+      config.drip[n_drip_edit].length = Serial.parseInt();
       break;
     case 'c':
-      drip[n_drip_edit].dribblePixel = Serial.parseInt();
+      config.drip[n_drip_edit].dribblePixel = Serial.parseInt();
       break;
     case 'd':
-      drip[n_drip_edit].height = Serial.parseFloat();
+      config.drip[n_drip_edit].height = Serial.parseFloat();
       break;
     case 'e':
-      drip[n_drip_edit].palette_min = Serial.parseInt();
+      config.drip[n_drip_edit].palette_min = Serial.parseInt();
       break;
     case 'f':
-      drip[n_drip_edit].palette_max = Serial.parseInt();
+      config.drip[n_drip_edit].palette_max = Serial.parseInt();
       break;
   }
 
@@ -226,99 +250,99 @@ void loop() {
   float x = 0.0; // multipurpose interim result
   pixels->clear();
 
-  for(int i=0; i<n_drips; i++) {
-    uint32_t dtUsec = t - drip[i].eventStartUsec; // Elapsed time, in microseconds, since start of current event
+  for(int i=0; i<config.n_drips; i++) {
+    uint32_t dtUsec = t - config.drip[i].eventStartUsec; // Elapsed time, in microseconds, since start of current event
     float    dtReal = (float)dtUsec / 1000000.0;  // Elapsed time, in seconds
 
     // Handle transitions between drip states (oozing, dribbling, dripping, etc.)
-    if(dtUsec >= drip[i].eventDurationUsec) {              // Are we past end of current event?
-      drip[i].eventStartUsec += drip[i].eventDurationUsec; // Yes, next event starts here
-      dtUsec                 -= drip[i].eventDurationUsec; // We're already this far into next event
+    if(dtUsec >= config.drip[i].eventDurationUsec) {              // Are we past end of current event?
+      config.drip[i].eventStartUsec += config.drip[i].eventDurationUsec; // Yes, next event starts here
+      dtUsec                 -= config.drip[i].eventDurationUsec; // We're already this far into next event
       dtReal                  = (float)dtUsec / 1000000.0;
-      switch(drip[i].mode) { // Current mode...about to switch to next mode...
+      switch(config.drip[i].mode) { // Current mode...about to switch to next mode...
         case MODE_IDLE:
-          drip[i].mode              = MODE_OOZING; // Idle to oozing transition
-          drip[i].eventDurationUsec = random(800000, 1200000); // 0.8 to 1.2 sec ooze
-          drip[i].eventDurationReal = (float)drip[i].eventDurationUsec / 1000000.0;
+          config.drip[i].mode              = MODE_OOZING; // Idle to oozing transition
+          config.drip[i].eventDurationUsec = random(800000, 1200000); // 0.8 to 1.2 sec ooze
+          config.drip[i].eventDurationReal = (float)config.drip[i].eventDurationUsec / 1000000.0;
           // Randomize next drip color from palette settings:
-          memcpy(drip[i].color, palette[random(drip[i].palette_min, drip[i].palette_max + 1)], sizeof palette[0]);
+          memcpy(config.drip[i].color, config.palette[random(config.drip[i].palette_min, config.drip[i].palette_max + 1)], sizeof config.palette[0]);
 #ifdef CARRIE_PIN
           // If "Carrie" switch is on, override color with last palette entry
           if (!digitalRead(CARRIE_PIN)) {
-            memcpy(drip[i].color, palette[NUM_COLORS - 1], sizeof palette[0]);
+            memcpy(config.drip[i].color, config.palette[NUM_COLORS - 1], sizeof config.palette[0]);
           }
 #endif
           break;
         case MODE_OOZING:
-          if(drip[i].dribblePixel) { // If dribblePixel is nonzero...
-            drip[i].mode              = MODE_DRIBBLING_1; // Oozing to dribbling transition
-            drip[i].pos               = (float)drip[i].dribblePixel;
-            drip[i].eventDurationUsec = 250000 + drip[i].dribblePixel * random(30000, 40000);
-            drip[i].eventDurationReal = (float)drip[i].eventDurationUsec / 1000000.0;
+          if(config.drip[i].dribblePixel) { // If dribblePixel is nonzero...
+            config.drip[i].mode              = MODE_DRIBBLING_1; // Oozing to dribbling transition
+            config.drip[i].pos               = (float)config.drip[i].dribblePixel;
+            config.drip[i].eventDurationUsec = 250000 + config.drip[i].dribblePixel * random(30000, 40000);
+            config.drip[i].eventDurationReal = (float)config.drip[i].eventDurationUsec / 1000000.0;
           } else { // No dribblePixel...
-            drip[i].pos               = (float)drip[i].dribblePixel; // Oozing to dripping transition
-            drip[i].mode              = MODE_DRIPPING;
-            drip[i].eventDurationReal = sqrt(drip[i].height * 2.0 / G_CONST); // SCIENCE
-            drip[i].eventDurationUsec = (uint32_t)(drip[i].eventDurationReal * 1000000.0);
+            config.drip[i].pos               = (float)config.drip[i].dribblePixel; // Oozing to dripping transition
+            config.drip[i].mode              = MODE_DRIPPING;
+            config.drip[i].eventDurationReal = sqrt(config.drip[i].height * 2.0 / G_CONST); // SCIENCE
+            config.drip[i].eventDurationUsec = (uint32_t)(config.drip[i].eventDurationReal * 1000000.0);
           }
           break;
         case MODE_DRIBBLING_1:
-          drip[i].mode              = MODE_DRIBBLING_2; // Dripping 1st half to 2nd half transition
-          drip[i].eventDurationUsec = drip[i].eventDurationUsec * 3 / 2; // Second half is 1/3 slower
-          drip[i].eventDurationReal = (float)drip[i].eventDurationUsec / 1000000.0;
+          config.drip[i].mode              = MODE_DRIBBLING_2; // Dripping 1st half to 2nd half transition
+          config.drip[i].eventDurationUsec = config.drip[i].eventDurationUsec * 3 / 2; // Second half is 1/3 slower
+          config.drip[i].eventDurationReal = (float)config.drip[i].eventDurationUsec / 1000000.0;
           break;
         case MODE_DRIBBLING_2:
-          drip[i].mode              = MODE_DRIPPING; // Dribbling 2nd half to dripping transition
-          drip[i].pos               = (float)drip[i].dribblePixel;
-          drip[i].eventDurationReal = sqrt(drip[i].height * 2.0 / G_CONST); // SCIENCE
-          drip[i].eventDurationUsec = (uint32_t)(drip[i].eventDurationReal * 1000000.0);
+          config.drip[i].mode              = MODE_DRIPPING; // Dribbling 2nd half to dripping transition
+          config.drip[i].pos               = (float)config.drip[i].dribblePixel;
+          config.drip[i].eventDurationReal = sqrt(config.drip[i].height * 2.0 / G_CONST); // SCIENCE
+          config.drip[i].eventDurationUsec = (uint32_t)(config.drip[i].eventDurationReal * 1000000.0);
           break;
         case MODE_DRIPPING:
-          drip[i].mode              = MODE_IDLE; // Dripping to idle transition
-          drip[i].eventDurationUsec = random(500000, 1200000); // Idle for 0.5 to 1.2 seconds
-          drip[i].eventDurationReal = (float)drip[i].eventDurationUsec / 1000000.0;
+          config.drip[i].mode              = MODE_IDLE; // Dripping to idle transition
+          config.drip[i].eventDurationUsec = random(500000, 1200000); // Idle for 0.5 to 1.2 seconds
+          config.drip[i].eventDurationReal = (float)config.drip[i].eventDurationUsec / 1000000.0;
           break;
       }
     }
 
     // Render drip state to NeoPixels...
-    if(ice_brightness > 0) {
+    if(config.ice_brightness > 0) {
       // Draw icycles if ice_brightness is set
-      x = ice_brightness * 0.01;
-      for(int d=0; d<=drip[i].dribblePixel; d++) {
+      x = config.ice_brightness * 0.01;
+      for(int d=0; d<=config.drip[i].dribblePixel; d++) {
         set(i, i, d, x);
       }
     }
-    switch(drip[i].mode) {
+    switch(config.drip[i].mode) {
       case MODE_IDLE:
         // Do nothing
         break;
       case MODE_OOZING:
-        x = dtReal / drip[i].eventDurationReal; // 0.0 to 1.0 over ooze interval
+        x = dtReal / config.drip[i].eventDurationReal; // 0.0 to 1.0 over ooze interval
         x = sqrt(x); // Perceived area increases linearly
-        if(ice_brightness > 0) {
-          x = ((float)ice_brightness * 0.01) +
-              x * (float)(100 - ice_brightness) * 0.01;
+        if(config.ice_brightness > 0) {
+          x = ((float)config.ice_brightness * 0.01) +
+              x * (float)(100 - config.ice_brightness) * 0.01;
         }
         set(i, i, 0, x);
         break;
       case MODE_DRIBBLING_1:
         // Point b moves from first to second pixel over event time
-        x = dtReal / drip[i].eventDurationReal; // 0.0 to 1.0 during move
+        x = dtReal / config.drip[i].eventDurationReal; // 0.0 to 1.0 during move
         x = 3 * x * x - 2 * x * x * x; // Easing function: 3*x^2-2*x^3 0.0 to 1.0
-        dripDraw(i, 0.0, x * drip[i].dribblePixel, false);
+        dripDraw(i, 0.0, x * config.drip[i].dribblePixel, false);
         break;
       case MODE_DRIBBLING_2:
         // Point a moves from first to second pixel over event time
-        x = dtReal / drip[i].eventDurationReal; // 0.0 to 1.0 during move
+        x = dtReal / config.drip[i].eventDurationReal; // 0.0 to 1.0 during move
         x = 3 * x * x - 2 * x * x * x; // Easing function: 3*x^2-2*x^3 0.0 to 1.0
-        dripDraw(i, x * drip[i].dribblePixel, drip[i].dribblePixel, false);
+        dripDraw(i, x * config.drip[i].dribblePixel, config.drip[i].dribblePixel, false);
         break;
       case MODE_DRIPPING:
         x = 0.5 * G_CONST * dtReal * dtReal; // Position in meters
-        x = drip[i].dribblePixel + x / PIXEL_PITCH; // Position in pixels
-        dripDraw(i, drip[i].pos, x, true);
-        drip[i].pos = x;
+        x = config.drip[i].dribblePixel + x / PIXEL_PITCH; // Position in pixels
+        dripDraw(i, config.drip[i].pos, x, true);
+        config.drip[i].pos = x;
         break;
     }
 
@@ -339,9 +363,9 @@ void dripDraw(uint8_t dNum, float a, float b, bool fade) {
   // Find range of pixels to draw. If first pixel is off end of strand,
   // nothing to draw. If last pixel is off end of strand, clip to strand length.
   int firstPixel = (int)a;
-  if(firstPixel >= drip[dNum].length) return;
+  if(firstPixel >= config.drip[dNum].length) return;
   int lastPixel  = (int)b + 1;
-  if(lastPixel >= drip[dNum].length) lastPixel = drip[dNum].length - 1;
+  if(lastPixel >= config.drip[dNum].length) lastPixel = config.drip[dNum].length - 1;
 
   float center   = (a + b) * 0.5;    // Midpoint of a-to-b
   float range    = center - a + 1.0; // Distance from center to a, plus 1 pixel
@@ -350,22 +374,22 @@ void dripDraw(uint8_t dNum, float a, float b, bool fade) {
     if(x < range) {                    // Inside drip
       x = (range - x) / range;         // 0.0 (edge) to 1.0 (center)
       if(fade) {
-        int dLen   = drip[dNum].length - drip[dNum].dribblePixel; // Length of drip
+        int dLen   = config.drip[dNum].length - config.drip[dNum].dribblePixel; // Length of drip
         if(dLen > 0) { // Scale x by 1.0 at top to 1/3 at bottom of drip
-          int dPixel = i - drip[dNum].dribblePixel; // Pixel position along drip
+          int dPixel = i - config.drip[dNum].dribblePixel; // Pixel position along drip
           x *= 1.0 - ((float)dPixel / (float)dLen * 0.66);
         }
       }
     } else {
       x = 0.0;
     }
-    if(ice_brightness > 0) {
+    if(config.ice_brightness > 0) {
       // Upper pixels may be partially lit for an icycle effect
-      if(i <= drip[dNum].dribblePixel) {
+      if(i <= config.drip[dNum].dribblePixel) {
         // Math because preprocessor doesn't allow float constant in #if.
         // Optimizer will reduce the math to float constants, it's fine.
-        x = ((float)ice_brightness * 0.01) +
-            x * (float)(100 - ice_brightness) * 0.01;
+        x = ((float)config.ice_brightness * 0.01) +
+            x * (float)(100 - config.ice_brightness) * 0.01;
       }
     }
     set(dNum, dNum, i, x);
@@ -379,10 +403,10 @@ void set(uint8_t strand, uint8_t d, uint8_t pixel, float brightness) {
 #if !defined(USE_HDR) // NeoPXL8HDR does its own gamma correction, else...
   brightness = pow(brightness, GAMMA);
 #endif
-  pixels->setPixelColor(drip[d].offset + pixel,
-    (int)((float)drip[d].color[0] * brightness + 0.5),
-    (int)((float)drip[d].color[1] * brightness + 0.5),
-    (int)((float)drip[d].color[2] * brightness + 0.5));
+  pixels->setPixelColor(config.drip[d].offset + pixel,
+    (int)((float)config.drip[d].color[0] * brightness + 0.5),
+    (int)((float)config.drip[d].color[1] * brightness + 0.5),
+    (int)((float)config.drip[d].color[2] * brightness + 0.5));
 }
 
 // NeoPXL8HDR requires some background processing in a second thread.

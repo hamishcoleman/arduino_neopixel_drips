@@ -87,13 +87,12 @@ struct {
   uint8_t   color[3];          // RGB color (randomly picked from from palette[])
 } drip[8] = {
   // THIS TABLE CONTAINS DEFAULTS FOR UP TO 8 NEOPIXEL DRIPS
-  { 0, 40,  20, 0.157, 0, 0 }, // NeoPXL8 output 0: 16 pixels long, drip pauses at index 7, 0.157 meters above ground, use palette colors 0-0
-  { 40, 20,  6, 0.174, 1, 1 }, // NeoPXL8 output 1: 19 pixels long, pause at index 6, 0.174 meters up
+  { 0, 70,  40, 0.157, 0, 0 },
 };
 
 // Manually set this to the number of configured drips in the above array
 // (Might be overridden at runtime by external config)
-uint8_t n_drips = 2;
+uint8_t n_drips = 1;
 uint8_t ice_brightness = 0;    // Icycle effect Brightness (0 to <100%)
 
 uint8_t n_drip_edit = 0;       // Which drip to edit with serial commands

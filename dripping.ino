@@ -15,6 +15,7 @@
 #define STRINGIFY(s) _STRINGIFY(s)
 
 #include <Adafruit_NeoPixel.h>
+#include <EEPROM.h>
 
 #define PIXEL_PITCH (1.0 / 150.0) // 150 pixels/m
 #define COLOR_ORDER NEO_GRB       // NeoPixel color format (see Adafruit_NeoPixel)
@@ -83,12 +84,16 @@ struct drip_t {
   uint8_t   color[3];          // RGB color (randomly picked from from palette[])
 };
 
+#define MAGIC1  0xdead
+#define MAGIC2  0xbeef
+
 struct {
   uint16_t magic1;
   uint8_t ice_brightness;
   uint8_t palette[3][3];
   uint8_t n_drips;
   struct drip_t drip[8];
+  uint16_t magic2;
 } config;
 
 uint8_t n_drip_edit = 0;       // Which drip to edit with serial commands
@@ -119,7 +124,23 @@ void config_default() {
   config.drip[0].palette_min = 0;
   config.drip[0].palette_max = 0;
 
-  config.magic1 = 0x55aa;
+  config.magic1 = MAGIC1;
+  config.magic2 = MAGIC2;
+}
+
+void config_load() {
+  Serial.println("Load config");
+  EEPROM.get(0, config);
+
+  if((config.magic1 != MAGIC1) || (config.magic2 != MAGIC2)) {
+    Serial.println("Bad Magic");
+    config_default();
+  }
+}
+
+void config_save() {
+  Serial.println("Save config");
+  EEPROM.put(0, config);
 }
 
 // Show what config has been found
@@ -151,7 +172,7 @@ void setup() {
   Serial.println("[dripping]");
   Serial.setTimeout(10000);
 
-  config_default();
+  config_load();
   serial_dump_config();
 
   randomSeed(analogRead(A0) + analogRead(A1));
@@ -190,10 +211,10 @@ void handle_input() {
       Serial.println("?=help");
       return;
     case 'r':
-      Serial.println("TODO");
+      config_load();
       return;
     case 'w':
-      Serial.println("TODO");
+      config_save();
       return;
     case 'I':
       config.ice_brightness = Serial.parseInt();

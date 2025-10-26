@@ -184,7 +184,7 @@ void handle_input() {
     case '5':
     case '6':
     case '7':
-      n_drip_edit = ch = '1';
+      n_drip_edit = ch - '1';
       return;
 
     case '.':

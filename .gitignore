@@ -1,0 +1,10 @@
+
+# Tools downloaded to build this project
+bin/arduino-cli
+
+# Outputs generated during build
+dripping.ino.eep
+dripping.ino.elf
+dripping.ino.hex
+dripping.ino.with_bootloader.bin
+dripping.ino.with_bootloader.hex

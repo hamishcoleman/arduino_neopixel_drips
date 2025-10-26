@@ -147,12 +147,6 @@ void setup() {
     drip[i].eventDurationReal = (float)drip[i].eventDurationUsec / 1000000.0;
     // Randomize initial color:
     memcpy(drip[i].color, palette[random(drip[i].palette_min, drip[i].palette_max + 1)], sizeof palette[0]);
-#ifdef CARRIE_PIN
-    // If "Carrie" switch is on, override above color with last palette entry
-    if (!digitalRead(CARRIE_PIN)) {
-      memcpy(drip[i].color, palette[NUM_COLORS - 1], sizeof palette[0]);
-    }
-#endif
   }
 
   pixels = new Adafruit_NeoPixel(LED_COUNT, LED_PIN, NEO_GRB + NEO_KHZ800);

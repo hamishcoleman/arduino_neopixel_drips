@@ -80,11 +80,8 @@ struct {
   uint32_t  eventStartUsec;    // Starting time of current event
   uint32_t  eventDurationUsec; // Duration of current event, in microseconds
   float     eventDurationReal; // Duration of current event, in seconds (float)
-  uint32_t  splatStartUsec;    // Starting time of most recent "splat"
-  uint32_t  splatDurationUsec; // Fade duration of splat
   float     pos;               // Position of drip on prior frame
   uint8_t   color[3];          // RGB color (randomly picked from from palette[])
-  uint8_t   splatColor[3];     // RGB color of "splat" (may be from prior drip)
 } drip[] = {
   // THIS TABLE CONTAINS INFO FOR UP TO 8 NEOPIXEL DRIPS
   { 16,  7, 0.157, 0, 0 }, // NeoPXL8 output 0: 16 pixels long, drip pauses at index 7, 0.157 meters above ground, use palette colors 0-0
@@ -97,14 +94,6 @@ struct {
   // NeoPXL8 output 7 is normally reserved for ground splats
   // You CAN add an eighth drip here, but then will not get splats
 };
-// There might be situations where the "splat" pixels are more easily
-// installed using a longer strand of fixed-spacing "pebble style" NeoPixels
-// rather than soldering up separate pixels for each one...and then lighting
-// up only specific pixels along that strand for splats, leaving the others
-// un-lit. This table holds indices for seven pixels along that strand
-// corresponding to the seven splats. Could also be used to reverse the
-// order of splat indices, etc.
-uint8_t splatmap[] = { 0, 1, 2, 3, 4, 5, 6 };
 
 Adafruit_NeoPixel *pixels = NULL;
 
@@ -128,13 +117,9 @@ void setup() {
     drip[i].eventStartUsec    = 0;
     drip[i].eventDurationUsec = random(500000, 2500000); // Initial idle 0.5-2.5 sec
     drip[i].eventDurationReal = (float)drip[i].eventDurationUsec / 1000000.0;
-    drip[i].splatStartUsec    = 0;
-    drip[i].splatDurationUsec = 0;
     if(drip[i].length    > longestStrand) longestStrand = drip[i].length;
-    if((splatmap[i] + 1) > longestStrand) longestStrand = splatmap[i] + 1;
     // Randomize initial color:
     memcpy(drip[i].color, palette[random(drip[i].palette_min, drip[i].palette_max + 1)], sizeof palette[0]);
-    memcpy(drip[i].splatColor, drip[i].color, sizeof palette[0]);
 #ifdef CARRIE_PIN
     // If "Carrie" switch is on, override above color with last palette entry
     if (!digitalRead(CARRIE_PIN)) {
@@ -204,9 +189,6 @@ void loop() {
           drip[i].mode              = MODE_IDLE; // Dripping to idle transition
           drip[i].eventDurationUsec = random(500000, 1200000); // Idle for 0.5 to 1.2 seconds
           drip[i].eventDurationReal = (float)drip[i].eventDurationUsec / 1000000.0;
-          drip[i].splatStartUsec    = drip[i].eventStartUsec; // Splat starts now!
-          drip[i].splatDurationUsec = random(900000, 1100000);
-          memcpy(drip[i].splatColor, drip[i].color, sizeof palette[0]); // Save color for splat
           break;
       }
     }
@@ -252,13 +234,6 @@ void loop() {
         break;
     }
 
-    if(N_DRIPS < 8) { // Do splats unless there's an 8th drip defined
-      dtUsec = t - drip[i].splatStartUsec; // Elapsed time, in microseconds, since start of splat
-      if(dtUsec < drip[i].splatDurationUsec) {
-        x = 1.0 - sqrt((float)dtUsec / (float)drip[i].splatDurationUsec);
-        set(7, i, splatmap[i], x);
-      }
-    }
   }
 
   pixels->show();
@@ -311,22 +286,15 @@ void dripDraw(uint8_t dNum, float a, float b, bool fade) {
 
 // Set one pixel to a given brightness level (0.0 to 1.0).
 // Strand # and drip # are BOTH passed in because "splats" are always
-// on strand 7 but colors come from drip indices.
+// // on strand 7 but colors come from drip indices.
 void set(uint8_t strand, uint8_t d, uint8_t pixel, float brightness) {
 #if !defined(USE_HDR) // NeoPXL8HDR does its own gamma correction, else...
   brightness = pow(brightness, GAMMA);
 #endif
-  if ((strand < 7) || (N_DRIPS >= 8)) {
-    pixels->setPixelColor(pixel + strand * longestStrand,
-      (int)((float)drip[d].color[0] * brightness + 0.5),
-      (int)((float)drip[d].color[1] * brightness + 0.5),
-      (int)((float)drip[d].color[2] * brightness + 0.5));
-  } else {
-    pixels->setPixelColor(pixel + strand * longestStrand,
-      (int)((float)drip[d].splatColor[0] * brightness + 0.5),
-      (int)((float)drip[d].splatColor[1] * brightness + 0.5),
-      (int)((float)drip[d].splatColor[2] * brightness + 0.5));
-  }
+  pixels->setPixelColor(pixel + strand * longestStrand,
+    (int)((float)drip[d].color[0] * brightness + 0.5),
+    (int)((float)drip[d].color[1] * brightness + 0.5),
+    (int)((float)drip[d].color[2] * brightness + 0.5));
 }
 
 // NeoPXL8HDR requires some background processing in a second thread.

@@ -98,14 +98,33 @@ int n_drips = 2;
 
 Adafruit_NeoPixel *pixels = NULL;
 
+// Show what config has been found
+void serial_dump_config() {
+  Serial.println("hw: pin " STRINGIFY(LED_PIN) " leds " STRINGIFY(LED_COUNT));
+  Serial.println("drip: offset_px,len_px,dribble_px,height_m,palette,palette");
+  for(int i=0; i<n_drips; i++) {
+    Serial.print(i);
+    Serial.print(": ");
+    Serial.print(drip[i].offset);
+    Serial.print(",");
+    Serial.print(drip[i].length);
+    Serial.print(",");
+    Serial.print(drip[i].dribblePixel);
+    Serial.print(",");
+    Serial.print(drip[i].height);
+    Serial.print(",");
+    Serial.print(drip[i].palette_min);
+    Serial.print(",");
+    Serial.print(drip[i].palette_max);
+    Serial.println();
+  }
+}
+
 void setup() {
   Serial.begin(115200);
   Serial.println("[dripping]");
 
-  // Show what config we are going to use
-  Serial.println("hw: pin " STRINGIFY(LED_PIN) " leds " STRINGIFY(LED_COUNT));
-  Serial.print("n_drips = ");
-  Serial.println(n_drips);
+  serial_dump_config();
 
   randomSeed(analogRead(A0) + analogRead(A1));
 

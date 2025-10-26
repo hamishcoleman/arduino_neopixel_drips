@@ -11,6 +11,9 @@
 // See here: https://learn.adafruit.com/adafruit-neopxl8-featherwing-and-library
 // Requires Adafruit_NeoPixel, Adafruit_NeoPXL8 and Adafruit_ZeroDMA libraries.
 
+#define _STRINGIFY(s) #s
+#define STRINGIFY(s) _STRINGIFY(s)
+
 #include <Adafruit_NeoPixel.h>
 
 #define PIXEL_PITCH (1.0 / 150.0) // 150 pixels/m
@@ -71,6 +74,7 @@ uint8_t palette[][3] = {
 //#define CARRIE_GROUND A3
 
 struct {
+  uint16_t  offset;            // First pixel for this strand
   uint16_t  length;            // Length of NeoPixel strip IN PIXELS
   uint16_t  dribblePixel;      // Index of pixel where dribble pauses before drop (0 to length-1)
   float     height;            // Height IN METERS of dribblePixel above ground
@@ -82,27 +86,27 @@ struct {
   float     eventDurationReal; // Duration of current event, in seconds (float)
   float     pos;               // Position of drip on prior frame
   uint8_t   color[3];          // RGB color (randomly picked from from palette[])
-} drip[] = {
-  // THIS TABLE CONTAINS INFO FOR UP TO 8 NEOPIXEL DRIPS
-  { 16,  7, 0.157, 0, 0 }, // NeoPXL8 output 0: 16 pixels long, drip pauses at index 7, 0.157 meters above ground, use palette colors 0-0
-  { 19,  6, 0.174, 0, 0 }, // NeoPXL8 output 1: 19 pixels long, pause at index 6, 0.174 meters up
-  { 18,  5, 0.195, 0, 0 }, // NeoPXL8 output 2: etc.
-  { 17,  6, 0.16 , 0, 0 }, // NeoPXL8 output 3
-  { 16,  1, 0.21 , 0, 0 }, // NeoPXL8 output 4
-  { 16,  1, 0.21 , 0, 0 }, // NeoPXL8 output 5
-  { 21, 10, 0.143, 0, 0 }, // NeoPXL8 output 6
-  // NeoPXL8 output 7 is normally reserved for ground splats
-  // You CAN add an eighth drip here, but then will not get splats
+} drip[8] = {
+  // THIS TABLE CONTAINS DEFAULTS FOR UP TO 8 NEOPIXEL DRIPS
+  { 0, 40,  20, 0.157, 0, 0 }, // NeoPXL8 output 0: 16 pixels long, drip pauses at index 7, 0.157 meters above ground, use palette colors 0-0
+  { 40, 20,  6, 0.174, 1, 1 }, // NeoPXL8 output 1: 19 pixels long, pause at index 6, 0.174 meters up
 };
 
-Adafruit_NeoPixel *pixels = NULL;
+// Manually set this to the number of configured drips in the above array
+// (Might be overridden at runtime by external config)
+int n_drips = 2;
 
-#define N_DRIPS      (sizeof drip / sizeof drip[0])
-int                  longestStrand = (N_DRIPS < 8) ? N_DRIPS : 0;
+Adafruit_NeoPixel *pixels = NULL;
 
 void setup() {
   Serial.begin(115200);
   Serial.println("[dripping]");
+
+  // Show what config we are going to use
+  Serial.println("hw: pin " STRINGIFY(LED_PIN) " leds " STRINGIFY(LED_COUNT));
+  Serial.print("n_drips = ");
+  Serial.println(n_drips);
+
   randomSeed(analogRead(A0) + analogRead(A1));
 
 #ifdef CARRIE_PIN
@@ -113,12 +117,11 @@ void setup() {
   digitalWrite(CARRIE_GROUND, LOW);
 #endif
 
-  for(int i=0; i<N_DRIPS; i++) {
+  for(int i=0; i<n_drips; i++) {
     drip[i].mode              = MODE_IDLE; // Start all drips in idle mode
     drip[i].eventStartUsec    = 0;
     drip[i].eventDurationUsec = random(500000, 2500000); // Initial idle 0.5-2.5 sec
     drip[i].eventDurationReal = (float)drip[i].eventDurationUsec / 1000000.0;
-    if(drip[i].length    > longestStrand) longestStrand = drip[i].length;
     // Randomize initial color:
     memcpy(drip[i].color, palette[random(drip[i].palette_min, drip[i].palette_max + 1)], sizeof palette[0]);
 #ifdef CARRIE_PIN
@@ -139,7 +142,7 @@ void loop() {
   float x = 0.0; // multipurpose interim result
   pixels->clear();
 
-  for(int i=0; i<N_DRIPS; i++) {
+  for(int i=0; i<n_drips; i++) {
     uint32_t dtUsec = t - drip[i].eventStartUsec; // Elapsed time, in microseconds, since start of current event
     float    dtReal = (float)dtUsec / 1000000.0;  // Elapsed time, in seconds
 
@@ -292,7 +295,7 @@ void set(uint8_t strand, uint8_t d, uint8_t pixel, float brightness) {
 #if !defined(USE_HDR) // NeoPXL8HDR does its own gamma correction, else...
   brightness = pow(brightness, GAMMA);
 #endif
-  pixels->setPixelColor(pixel + strand * longestStrand,
+  pixels->setPixelColor(drip[d].offset + pixel,
     (int)((float)drip[d].color[0] * brightness + 0.5),
     (int)((float)drip[d].color[1] * brightness + 0.5),
     (int)((float)drip[d].color[2] * brightness + 0.5));

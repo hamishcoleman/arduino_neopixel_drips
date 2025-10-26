@@ -51,6 +51,7 @@ typedef enum {
 // possile just by setting up a palette of bright colors!
 uint8_t palette[][3] = {
   { 0, 255, 0 }, // Bright green ectoplasm
+  { 255, 0, 0 }, // Red
 };
 #define NUM_COLORS (sizeof palette / sizeof palette[0])
 // Note that color randomization does not pair well with the ICE_BRIGHTNESS
@@ -64,7 +65,7 @@ uint8_t palette[][3] = {
 // color scheme when released). i.e. there might normally be pleasant wintry
 // colors in the palette, then plop pure red at the end of the list and watch
 // the fun unfold!
-//#define CARRIE_PIN    A2
+#define CARRIE_PIN    A2
 // If you could use an extra ground pin for that, define that here; this
 // is a signal ground only, for the switch, NOT for powering anything.
 //#define CARRIE_GROUND A3

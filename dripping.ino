@@ -144,9 +144,6 @@ void setup() {
     drip[i].mode              = MODE_IDLE; // Start all drips in idle mode
     drip[i].eventStartUsec    = 0;
     drip[i].eventDurationUsec = random(500000, 2500000); // Initial idle 0.5-2.5 sec
-    drip[i].eventDurationReal = (float)drip[i].eventDurationUsec / 1000000.0;
-    // Randomize initial color:
-    memcpy(drip[i].color, palette[random(drip[i].palette_min, drip[i].palette_max + 1)], sizeof palette[0]);
   }
 
   pixels = new Adafruit_NeoPixel(LED_COUNT, LED_PIN, NEO_GRB + NEO_KHZ800);
